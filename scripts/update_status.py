@@ -15,8 +15,8 @@ def query_server(item):
               "players_online": None, "players_max": None, "version": None,
               "motd": None, "latency_ms": None, "error": None}
     try:
-        server = JavaServer.lookup(address)
-        status = server.status(timeout=TIMEOUT)
+        server = JavaServer.lookup(address, timeout=TIMEOUT)
+        status = server.status()
         players = status.players
         result.update({"online": True,
             "players_online": players.online if players else 0,
