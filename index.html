@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <meta name="description" content="Estado en tiempo real de servidores Minecraft Java.">
+  <title>Mis servidores Minecraft</title>
+  <style>
+    :root { color-scheme: dark; --bg:#10151d; --panel:#19222e; --muted:#9aa9ba; --text:#eef4fb; --green:#55d69a; --red:#ff7474; --line:#2b3949; --accent:#79b8ff; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at top,#1b2b3b 0,var(--bg) 55%); color:var(--text); font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+    main { width:min(960px,calc(100% - 32px)); margin:0 auto; padding:42px 0 56px; }
+    header { margin-bottom:26px; }
+    .eyebrow { color:var(--accent); font-size:.78rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+    h1 { margin:8px 0 6px; font-size:clamp(1.8rem,5vw,2.6rem); line-height:1.15; }
+    .sub,.muted { color:var(--muted); }
+    .summary { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:22px 0; }
+    .stat { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 16px; min-width:112px; }
+    .stat strong { display:block; font-size:1.35rem; }
+    .stat span { color:var(--muted); font-size:.82rem; }
+    .toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:20px 0 12px; }
+    button { border:1px solid #3c5874; background:#20364b; color:var(--text); padding:10px 14px; border-radius:10px; font:inherit; cursor:pointer; }
+    button:disabled { opacity:.55; cursor:wait; }
+    #servers { display:grid; gap:12px; }
+    .server { display:flex; align-items:center; justify-content:space-between; gap:16px; background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:17px 18px; }
+    .server h2 { margin:0 0 3px; font-size:1.05rem; }
+    .address { color:var(--muted); font-size:.88rem; overflow-wrap:anywhere; }
+    .details { color:var(--muted); font-size:.88rem; margin-top:7px; }
+    .status { flex:0 0 auto; text-align:right; }
+    .pill { display:inline-flex; align-items:center; gap:7px; border-radius:999px; padding:5px 10px; font-size:.8rem; font-weight:700; }
+    .pill:before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+    .online { color:var(--green); background:#17392f; }
+    .offline { color:var(--red); background:#40262b; }
+    .unknown { color:#c5ced8; background:#303b48; }
+    .players { margin-top:7px; font-size:.92rem; font-weight:650; }
+    footer { color:var(--muted); font-size:.82rem; margin-top:22px; }
+    .error { color:#ffb5b5; background:#40262b; border-radius:12px; padding:14px; }
+    @media(max-width:560px) { main{padding-top:28px} .server{align-items:flex-start;padding:15px;gap:8px} .status{max-width:42%} .players{font-size:.82rem} .address{font-size:.82rem} }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Minecraft Java · Panel personal</div>
+    <h1>Mis servidores</h1>
+    <div class="sub">Consulta qué servidores están disponibles y cuántos jugadores tienen conectados.</div>
+  </header>
+  <section class="summary" aria-label="Resumen">
+    <div class="stat"><strong id="total">—</strong><span>Servidores</span></div>
+    <div class="stat"><strong id="online-count">—</strong><span>En línea</span></div>
+    <div class="stat"><strong id="player-count">—</strong><span>Jugadores conectados</span></div>
+  </section>
+  <div class="toolbar">
+    <div class="muted" id="updated">Cargando datos…</div>
+    <button id="refresh" type="button">Actualizar vista</button>
+  </div>
+  <section id="servers" aria-live="polite"></section>
+  <footer>Los estados se consultan automáticamente desde GitHub. Actualizar la vista vuelve a cargar el último resultado disponible.</footer>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  }
+  function formatDate(value) {
+    if (!value) return "Sin datos";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Sin datos" : date.toLocaleString("es-BO", { dateStyle:"medium", timeStyle:"short" });
+  }
+  async function loadStatus() {
+    const button = $("refresh");
+    button.disabled = true;
+    button.textContent = "Cargando…";
+    try {
+      const response = await fetch("./data/servers.json?t=" + Date.now(), { cache:"no-store" });
+      if (!response.ok) throw new Error("Todavía no hay datos publicados. Espera a la primera ejecución automática.");
+      const data = await response.json();
+      const servers = data.servers || [];
+      const online = servers.filter(s => s.online);
+      const players = online.reduce((sum,s) => sum + (Number(s.players_online) || 0), 0);
+      $("total").textContent = servers.length;
+      $("online-count").textContent = online.length;
+      $("player-count").textContent = players;
+      $("updated").textContent = "Última consulta: " + formatDate(data.updated_at);
+      $("servers").innerHTML = servers.map(s => {
+        const state = s.online ? "online" : (s.error ? "offline" : "unknown");
+        const label = s.online ? "En línea" : (s.error ? "Sin respuesta" : "Desconocido");
+        const count = s.online ? (s.players_online ?? 0) + (s.players_max != null ? " / " + s.players_max : "") : "—";
+        const extra = [s.version, s.latency_ms != null ? s.latency_ms + " ms" : null].filter(Boolean).join(" · ");
+        return `<article class="server">
+          <div><h2>${escapeHtml(s.name)}</h2><div class="address">${escapeHtml(s.address)}</div>
+          <div class="details">${escapeHtml(extra || (s.online ? "Estado disponible" : "No se pudo obtener el estado"))}</div></div>
+          <div class="status"><span class="pill ${state}">${label}</span><div class="players">${count} ${s.online ? "jugadores" : ""}</div></div>
+        </article>`;
+      }).join("");
+      if (!servers.length) $("servers").innerHTML = '<div class="error">La lista de servidores está vacía.</div>';
+    } catch (error) {
+      $("servers").innerHTML = '<div class="error">' + escapeHtml(error.message) + '</div>';
+      $("updated").textContent = "No se pudieron cargar los datos";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Actualizar vista";
+    }
+  }
+  $("refresh").addEventListener("click", loadStatus);
+  loadStatus();
+</script>
+</body>
+</html>
