@@ -90,7 +90,7 @@
         const extra = [s.version, s.latency_ms != null ? s.latency_ms + " ms" : null].filter(Boolean).join(" · ");
         return `<article class="server">
           <div><h2>${escapeHtml(s.name)}</h2><div class="address">${escapeHtml(s.address)}</div>
-          <div class="details">${escapeHtml(extra || (s.online ? "Estado disponible" : "No se pudo obtener el estado"))}</div></div>
+          <div class="details">${escapeHtml(extra || (s.online ? "Estado disponible" : (s.error || "No se pudo obtener el estado")))}</div></div>
           <div class="status"><span class="pill ${state}">${label}</span><div class="players">${count} ${s.online ? "jugadores" : ""}</div></div>
         </article>`;
       }).join("");
